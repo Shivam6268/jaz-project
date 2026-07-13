@@ -6,6 +6,7 @@ import path from "path";
 import getAccounts from "./getController/getChartOfAccount.js"
 import getContact from "./getController/getCustomer.js"
 import getTaxes from "./getController/getTax.js"
+import getNanoClassifiers from "./getController/getNanoClassification.js";
 
 // ADD Tag
 
@@ -463,6 +464,317 @@ const excelDateToJSDate = (excelDate) => {
 
 
 
+// const createCustomerCreditNote = async (req, res) => {
+//     try {
+//         // const filePath = path.join(
+//         //     process.cwd(),
+//         //     "files",
+//         //     "customerCreditNote.xlsx"
+//         // );
+
+
+//         const { apiKey } = req.body
+
+//         console.log("apikey", apiKey)
+
+//         // const workbook = XLSX.readFile(filePath);
+//         const workbook = XLSX.read(req.file.buffer, {
+//             type: "buffer",
+//         });
+
+
+//         const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+//         const excelData = XLSX.utils.sheet_to_json(worksheet);
+
+//         // Master Data
+//         const accounts = await getAccounts(apiKey);
+//         const contacts = await getContact(apiKey);
+//         const taxes = await getTaxes(apiKey);
+
+
+//         const normalize = (value = "") =>
+//             value.toString().trim().toLowerCase();
+
+//         const groupedCreditNotes = {};
+
+//         for (const row of excelData) {
+
+//             console.log("row", row)
+
+//             const reference = row["reference"]?.toString().trim() || row["reference*"]?.toString().trim();
+
+//             if (!reference) continue;
+
+//             // Contact Mapping
+//             const contact = contacts.find(
+//                 (c) =>
+//                     normalize(
+//                         c.displayName ||
+//                         c.name ||
+//                         c.contactName
+//                     ) === normalize(row["contact name"])
+//             );
+
+//             if (!groupedCreditNotes[reference]) {
+
+//                 groupedCreditNotes[reference] = {
+//                     contactResourceId:
+//                         contact?.resourceId,
+
+//                     reference,
+
+//                     valueDate: excelDateToJSDate(
+//                         row["date"]
+//                     ),
+
+
+//                     ...(row["duedate"] && {
+//                         dueDate: excelDateToJSDate(
+//                             row["duedate"]
+//                         ),
+//                     }),
+
+//                     ...(String(row["savedraft"]).toLowerCase() === "true" && {
+//                         saveAsDraft: true,
+//                     }),
+
+
+
+//                     ...(row["currency"] && {
+//                         currency: {
+//                             sourceCurrency:
+//                                 row["currency"]
+//                                     .toString()
+//                                     .trim(),
+
+//                             ...(row["exchangerate"] && {
+//                                 exchangeRate: Number(
+//                                     row["exchangerate"]
+//                                 ),
+//                             }),
+//                         },
+//                     }),
+
+//                     ...(row["taxcurrency"] && {
+//                         taxCurrency: {
+//                             sourceCurrency:
+//                                 row["taxcurrency"]
+//                                     .toString()
+//                                     .trim(),
+//                         },
+//                     }),
+
+
+//                     ...(row["Taxapplicable"] !== undefined &&
+//                         String(row["Taxapplicable"]).toLowerCase() === "true" && {
+//                         isTaxVATApplicable: true,
+//                     }),
+
+//                     ...(row["taxinclusive"] !==
+//                         undefined && {
+//                         taxInclusion:
+//                             String(
+//                                 row["taxinclusive"]
+//                             ).toLowerCase() === "true",
+//                     }),
+
+//                     lineItems: [],
+//                 };
+//             }
+
+//             // Account Mapping
+//             const account = accounts.find(
+//                 (a) =>
+//                     normalize(
+//                         a.name ||
+//                         a.accountName
+//                     ) === normalize(
+//                         row["account name"]
+//                     )
+//             );
+
+//             // Tax Mapping
+//             const tax = taxes.find(
+//                 (t) =>
+//                     normalize(
+//                         t.name ||
+//                         t.taxName
+//                     ) === normalize(
+//                         row["tax name"]
+//                     )
+//             );
+
+//             groupedCreditNotes[
+//                 reference
+//             ].lineItems.push({
+//                 name: row["Item name"]?.toString().trim(),
+//                 quantity: Number(row["Quantity"] || 1),
+//                 unitPrice: Number(row["unitprice"] || 0),
+
+//                 accountResourceId:
+//                     account?.resourceId,
+
+//                 taxProfileResourceId:
+//                     tax?.resourceId,
+//             });
+//         }
+
+//         const results = [];
+
+//         for (const payload of Object.values(groupedCreditNotes)) {
+
+//             // Validation
+//             if (!payload.contactResourceId) {
+//                 results.push({
+//                     reference: payload.reference,
+//                     error: "Contact not found",
+//                 });
+//                 continue;
+//             }
+
+//             console.log("payload", payload)
+
+//             const invalidAccount = payload.lineItems.find(
+//                 (x) => !x.accountResourceId
+//             );
+
+
+//             if (invalidAccount) {
+//                 results.push({
+//                     reference: payload.reference,
+//                     error: `Account not found (${invalidAccount.name})`,
+//                 });
+//                 continue;
+//             }
+
+//             try {
+
+//                 const response = await axios.post(
+//                     "https://api.getjaz.com/api/v1/customer-credit-notes",
+//                     payload,
+//                     {
+//                         headers: {
+//                             "x-jk-api-key":
+//                                 apiKey,
+//                             "Content-Type":
+//                                 "application/json",
+//                             Accept:
+//                                 "application/json",
+//                         },
+//                     }
+//                 );
+
+//                 results.push({
+//                     status:
+//                         "success",
+//                     reference: payload.reference,
+//                     data: response.data,
+//                 });
+
+//             } catch (error) {
+
+//                 results.push({
+//                     status:
+//                         "failed",
+//                     reference: payload.reference,
+//                     error:
+//                         error.response?.data ||
+//                         error.message,
+//                 });
+
+//             }
+//         }
+
+//         return res.status(200).json({
+//             success: true,
+//             totalRows: excelData.length,
+//             totalRecords: Object.keys(groupedCreditNotes).length,
+
+//             successCount: results.filter(
+//                 (r) => r.status === "success"
+//             ).length,
+//             failedCount: results.filter(
+//                 (r) => r.status === "failed"
+//             ).length,
+//             results,
+//         });
+
+//     } catch (error) {
+//         return res.status(500).json({
+//             success: false,
+//             message: error.message,
+//         });
+//     }
+// }; 
+
+
+const getExcelValue = (row, header) => {
+    const key = Object.keys(row).find(
+        (k) =>
+            k.trim().toLowerCase() ===
+            header.trim().toLowerCase()
+    );
+
+    return key ? row[key] : undefined;
+};
+
+const buildClassifierConfig = (nanoClassifiers, row) => {
+    const classifierConfig = [];
+
+    nanoClassifiers.forEach((classifier) => {
+
+        // Excel header dynamically match karega
+        const excelValue = getExcelValue(row, classifier.type);
+
+        if (
+            excelValue === undefined ||
+            excelValue === null ||
+            excelValue.toString().trim() === ""
+        ) {
+            return;
+        }
+
+        // Multiple values support (job1,job2)
+        const values = excelValue
+            .toString()
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+
+        const selectedClasses = [];
+
+        values.forEach((value) => {
+            const selectedClass = classifier.classes.find(
+                (cls) =>
+                    cls.className?.trim().toLowerCase() ===
+                    value.toLowerCase()
+            );
+
+            if (selectedClass) {
+                selectedClasses.push({
+                    className: selectedClass.className,
+                    resourceId: selectedClass.resourceId,
+                });
+            } else {
+                console.log(
+                    `${classifier.type} Classifier not found : ${value}`
+                );
+            }
+        });
+
+        if (!selectedClasses.length) return;
+
+        classifierConfig.push({
+            type: "invoice",
+            printable: classifier.printable ?? false,
+            resourceId: classifier.resourceId,
+            selectedClasses,
+        });
+    });
+
+    return classifierConfig;
+};
+
 
 const createCustomerCreditNote = async (req, res) => {
     try {
@@ -490,6 +802,7 @@ const createCustomerCreditNote = async (req, res) => {
         const accounts = await getAccounts(apiKey);
         const contacts = await getContact(apiKey);
         const taxes = await getTaxes(apiKey);
+        const nanoClassifers = await getNanoClassifiers(apiKey)
 
 
         const normalize = (value = "") =>
@@ -604,19 +917,44 @@ const createCustomerCreditNote = async (req, res) => {
                     )
             );
 
-            groupedCreditNotes[
-                reference
-            ].lineItems.push({
+            const classifierConfig = buildClassifierConfig(
+                nanoClassifers,
+                row,
+            );
+
+            // groupedCreditNotes[
+            //     reference
+            // ].lineItems.push({
+            //     name: row["Item name"]?.toString().trim(),
+            //     quantity: Number(row["Quantity"] || 1),
+            //     unitPrice: Number(row["unitprice"] || 0),
+
+            //     accountResourceId:
+            //         account?.resourceId,
+
+            //     taxProfileResourceId:
+            //         tax?.resourceId,
+            // }); 
+
+            const lineItem = {
                 name: row["Item name"]?.toString().trim(),
+
                 quantity: Number(row["Quantity"] || 1),
+
                 unitPrice: Number(row["unitprice"] || 0),
 
-                accountResourceId:
-                    account?.resourceId,
+                accountResourceId: account?.resourceId,
 
-                taxProfileResourceId:
-                    tax?.resourceId,
-            });
+                taxProfileResourceId: tax?.resourceId,
+            };
+
+            if (classifierConfig.length) {
+                lineItem.classifierConfig = classifierConfig;
+            }
+
+            groupedCreditNotes[
+                reference
+            ].lineItems.push(lineItem);
         }
 
         const results = [];
@@ -632,7 +970,10 @@ const createCustomerCreditNote = async (req, res) => {
                 continue;
             }
 
-            console.log("payload", payload)
+            console.log(
+                "payload",
+                JSON.stringify(payload, null, 2)
+            );
 
             const invalidAccount = payload.lineItems.find(
                 (x) => !x.accountResourceId
@@ -706,6 +1047,7 @@ const createCustomerCreditNote = async (req, res) => {
         });
     }
 };
+
 
 
 const customerCreditNote = { createCustomerCreditNote }

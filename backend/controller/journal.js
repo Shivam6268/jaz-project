@@ -4,6 +4,7 @@ import path from "path";
 
 
 import getAccounts from "./getController/getChartOfAccount.js"
+import getNanoClassifiers from "./getController/getNanoClassification.js";
 
 
 
@@ -500,6 +501,325 @@ import getAccounts from "./getController/getChartOfAccount.js"
 // id working code 
 
 
+// const createJournal = async (req, res) => {
+//   try {
+//     // const filePath = path.join(
+//     //   process.cwd(),
+//     //   "files",
+//     //   "journaltestingfile.xlsx"
+//     // );
+
+//     const { apiKey } = req.body
+
+//     console.log("apikey", apiKey)
+
+//     // const workbook = XLSX.readFile(filePath);
+//     const workbook = XLSX.read(req.file.buffer, {
+//       type: "buffer",
+//     });
+
+
+//     const worksheet =
+//       workbook.Sheets[workbook.SheetNames[0]];
+
+//     const excelData = XLSX.utils.sheet_to_json(
+//       worksheet
+//     );
+
+//     // Fetch COA
+//     const accounts = await getAccounts(apiKey);
+
+//     // Common function for Account Name -> ResourceId
+//     const findId = (list, key) => {
+//       const item = list.find((x) => {
+//         const listName = (x.name || "")
+//           .toString()
+//           .trim()
+//           .replace(/\s+/g, " ")
+//           .toLowerCase();
+
+//         const searchName = (key || "")
+//           .toString()
+//           .trim()
+//           .replace(/\s+/g, " ")
+//           .toLowerCase();
+
+//         return listName === searchName;
+//       });
+
+//       return item?.resourceId;
+//     };
+
+//     const excelDateToJSDate = (serial) => {
+//       const utcDays = Math.floor(
+//         Number(serial) - 25569
+//       );
+//       const utcValue = utcDays * 86400;
+
+//       return new Date(utcValue * 1000)
+//         .toISOString()
+//         .split("T")[0];
+//     };
+
+//     const groupedJournals = {};
+
+//     // Group by Reference
+//     for (const row of excelData) {
+//       console.log("row", row)
+//       // const reference = row["reference*"];
+//       const reference =
+//         row["reference*"] != null
+//           ? String(row["reference*"]).replace(/\*/g, "").trim()
+//           : "";
+
+//       if (!reference) continue;
+
+//       if (!groupedJournals[reference]) {
+//         groupedJournals[reference] = {
+//           reference,
+//           valueDate: excelDateToJSDate(
+//             row["valueDate*"]
+//           ),
+//           saveAsDraft:
+//             row["saveAsDraft*"] ?? false,
+//           taxInclusion:
+//             row["taxInclusion"] ?? false,
+//           taxVatApplicable:
+//             row["taxVatApplicable*"] ??
+//             false,
+//           journalEntries: [],
+//         };
+//       }
+
+//       // Account Name Mapping
+//       const accountResourceId = findId(
+//         accounts,
+//         row["account name"]
+//       );
+
+//       if (!accountResourceId) {
+//         throw new Error(
+//           `Account not found : ${row["account name"]}`
+//         );
+//       }
+
+//       groupedJournals[
+//         reference
+//       ].journalEntries.push({
+//         accountResourceId,
+//         amount: Number(
+//           Number(
+//             row["amount*"] || 0
+//           ).toFixed(2)
+//         ),
+//         description:
+//           row["description"] || "",
+//         type: String(
+//           row["type*"] || ""
+//         ).toUpperCase(),
+//         taxProfileResourceId:
+//           row[
+//             "taxProfileResourceId"
+//           ]
+//             ?.toString()
+//             .trim() || undefined,
+//       });
+//     }
+
+//     const results = [];
+//     const failed = [];
+
+//     for (const payload of Object.values(
+//       groupedJournals
+//     )) {
+//       try {
+//         if (
+//           payload.journalEntries.length < 2
+//         ) {
+//           throw new Error(
+//             "Journal must contain at least 2 entries"
+//           );
+//         }
+
+//         const totalDebit = Number(
+//           payload.journalEntries
+//             .filter(
+//               (e) =>
+//                 e.type ===
+//                 "DEBIT"
+//             )
+//             .reduce(
+//               (sum, e) =>
+//                 sum +
+//                 Number(
+//                   e.amount
+//                 ),
+//               0
+//             )
+//             .toFixed(2)
+//         );
+
+//         const totalCredit = Number(
+//           payload.journalEntries
+//             .filter(
+//               (e) =>
+//                 e.type ===
+//                 "CREDIT"
+//             )
+//             .reduce(
+//               (sum, e) =>
+//                 sum +
+//                 Number(
+//                   e.amount
+//                 ),
+//               0
+//             )
+//             .toFixed(2)
+//         );
+
+//         if (
+//           totalDebit !== totalCredit
+//         ) {
+//           throw new Error(
+//             `Debit (${totalDebit}) and Credit (${totalCredit}) are not equal`
+//           );
+//         }
+
+//         console.log(
+//           "Journal Payload:",
+//           JSON.stringify(
+//             payload,
+//             null,
+//             2
+//           )
+//         );
+
+//         const response =
+//           await axios.post(
+//             "https://api.getjaz.com/api/v1/journals",
+//             payload,
+//             {
+//               headers: {
+//                 accept:
+//                   "application/json",
+//                 "content-type":
+//                   "application/json",
+//                 "x-jk-api-key":
+//                    apiKey,
+//               },
+//             }
+//           );
+
+//         results.push({
+//           reference:
+//             payload.reference,
+//           status: "success",
+//           data: response.data,
+//         });
+//       } catch (error) {
+//         results.push({
+//           reference:
+//             payload.reference,
+//           status: "failed",
+//           error:
+//             error.response?.data ||
+//             error.message,
+//         });
+//       }
+//     }
+
+//     return res.status(200).json({
+//       success: true,
+//       totalRows: excelData.length,
+//       totalRecords:
+//         Object.keys(
+//           groupedJournals
+//         ).length,
+//       successCount: results.filter(
+//         (r) => r.status === "success"
+//       ).length,
+//       failedCount: results.filter(
+//         (r) => r.status === "failed"
+//       ).length,
+//       results,
+//     });
+//   } catch (error) {
+//     return res.status(500).json({
+//       success: false,
+//       message: error.message,
+//     });
+//   }
+// }; 
+
+
+const getExcelValue = (row, header) => {
+  const key = Object.keys(row).find(
+    (k) =>
+      k.trim().toLowerCase() ===
+      header.trim().toLowerCase()
+  );
+
+  return key ? row[key] : undefined;
+};
+
+const buildClassifierConfig = (nanoClassifiers, row) => {
+  const classifierConfig = [];
+
+  nanoClassifiers.forEach((classifier) => {
+
+    // Excel header dynamically match karega
+    const excelValue = getExcelValue(row, classifier.type);
+
+    if (
+      excelValue === undefined ||
+      excelValue === null ||
+      excelValue.toString().trim() === ""
+    ) {
+      return;
+    }
+
+    // Multiple values support (job1,job2)
+    const values = excelValue
+      .toString()
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+
+    const selectedClasses = [];
+
+    values.forEach((value) => {
+      const selectedClass = classifier.classes.find(
+        (cls) =>
+          cls.className?.trim().toLowerCase() ===
+          value.toLowerCase()
+      );
+
+      if (selectedClass) {
+        selectedClasses.push({
+          className: selectedClass.className,
+          resourceId: selectedClass.resourceId,
+        });
+      } else {
+        console.log(
+          `${classifier.type} Classifier not found : ${value}`
+        );
+      }
+    });
+
+    if (!selectedClasses.length) return;
+
+    classifierConfig.push({
+      type: "journal",
+      printable: classifier.printable ?? false,
+      resourceId: classifier.resourceId,
+      selectedClasses,
+    });
+  });
+
+  return classifierConfig;
+};
+
+
 const createJournal = async (req, res) => {
   try {
     // const filePath = path.join(
@@ -527,6 +847,7 @@ const createJournal = async (req, res) => {
 
     // Fetch COA
     const accounts = await getAccounts(apiKey);
+    const nanoClassifers = await getNanoClassifiers(apiKey)
 
     // Common function for Account Name -> ResourceId
     const findId = (list, key) => {
@@ -602,27 +923,64 @@ const createJournal = async (req, res) => {
         );
       }
 
-      groupedJournals[
-        reference
-      ].journalEntries.push({
+      const classifierConfig = buildClassifierConfig(
+        nanoClassifers,
+        row,
+      );
+
+      // groupedJournals[
+      //   reference
+      // ].journalEntries.push({
+      //   accountResourceId,
+      //   amount: Number(
+      //     Number(
+      //       row["amount*"] || 0
+      //     ).toFixed(2)
+      //   ),
+      //   description:
+      //     row["description"] || "",
+      //   type: String(
+      //     row["type*"] || ""
+      //   ).toUpperCase(),
+      //   taxProfileResourceId:
+      //     row[
+      //       "taxProfileResourceId"
+      //     ]
+      //       ?.toString()
+      //       .trim() || undefined,
+      // }); 
+
+      const journalEntry = {
         accountResourceId,
+
         amount: Number(
           Number(
             row["amount*"] || 0
           ).toFixed(2)
         ),
+
         description:
           row["description"] || "",
+
         type: String(
           row["type*"] || ""
         ).toUpperCase(),
+
         taxProfileResourceId:
-          row[
-            "taxProfileResourceId"
-          ]
+          row["taxProfileResourceId"]
             ?.toString()
             .trim() || undefined,
-      });
+      };
+
+      if (classifierConfig.length) {
+        journalEntry.classifierConfig = classifierConfig;
+      }
+
+      groupedJournals[
+        reference
+      ].journalEntries.push(journalEntry);
+
+
     }
 
     const results = [];
@@ -704,7 +1062,7 @@ const createJournal = async (req, res) => {
                 "content-type":
                   "application/json",
                 "x-jk-api-key":
-                   apiKey,
+                  apiKey,
               },
             }
           );

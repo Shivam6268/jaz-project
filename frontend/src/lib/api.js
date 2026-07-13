@@ -21,6 +21,7 @@ const MOCK_MODULES = [
   { id: "journal", name: "Journal" },
   { id: "tag", name: "Tags" },
   { id: "tax-profile", name: "Taxes" },
+  { id: "nano-classifiers", name: "Nano Classifiers" },
 ];
 
 

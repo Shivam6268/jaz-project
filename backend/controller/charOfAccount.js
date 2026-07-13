@@ -180,7 +180,9 @@ const deleteChartOfAccount = async (req, res) => {
 const getChartOfAccounts = async (req, res) => {
   let allAccounts = [];
   let offset = 0;
-  const limit = 1000;
+  const limit = 1000; 
+
+  const { apiKey } = req.query
 
   while (true) {
     const response = await axios.get(
@@ -191,7 +193,7 @@ const getChartOfAccounts = async (req, res) => {
           offset,
         },
         headers: {
-          "x-jk-api-key": process.env.JAZ_API_KEY,
+          "x-jk-api-key": apiKey,
           Accept: "application/json",
         },
       }

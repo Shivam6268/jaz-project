@@ -212,12 +212,15 @@ const deleteSupplire = async (req, res) => {
 
 const getSuppliers = async (req, res) => {
   try {
+
+    const {apiKey} = req.query 
+
     const response = await axios.get(
       "https://api.getjaz.com/api/v1/contacts?limit=1000&view=full",
       {
         headers: {
           Accept: "application/json",
-          "x-jk-api-key": process.env.JAZ_API_KEY,
+          "x-jk-api-key": apiKey,
         },
       }
     );

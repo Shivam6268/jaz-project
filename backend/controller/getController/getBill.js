@@ -67,6 +67,7 @@ const getBills = async (apiKey) => {
     }
 
     // console.log("Bills", allBills)
+    console.log("Bills", JSON.stringify(allBills[0], null, 2));
 
     const result = allBills.map((item) => ({
         name: item?.reference,

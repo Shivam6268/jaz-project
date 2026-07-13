@@ -18,7 +18,13 @@ import invoiceRoute from "./routes/invoiceRoute.js"
 import customerCreditNoteRoute from "./routes/customerCreditNoteRoute.js"
 import supplireCreditNoteRoute from "./routes/supplireCreditNoteRoute.js"
 import invoicePaymentRoute from "./routes/invoicePaymentRoute.js"
-import billPaymentRoute from "./routes/billPaymentRoute.js"
+import billPaymentRoute from "./routes/billPaymentRoute.js" 
+import nanoClassifierRoute from "./routes/addNanoClassificationRoute.js";
+
+
+// get routes import 
+
+import getOrganizationDetailsRotes from "./routes/getRoutes/getOrganizationDetailsRoute.js";
 
 
 dotenv.config();
@@ -50,7 +56,12 @@ app.get("/", (req, res) => {
     success: true,
     message: "🚀 Server is running successfully",
   });
-});
+}); 
+
+
+// get orgenization 
+
+app.use("/", getOrganizationDetailsRotes) 
 
 
 
@@ -101,7 +112,11 @@ app.use("/", supplireCreditNoteRoute)
 app.use("/", invoicePaymentRoute)
 
 // bill payment routes
-app.use("/", billPaymentRoute)
+app.use("/", billPaymentRoute) 
+
+// nano Classifier Routes
+app.use("/", nanoClassifierRoute) 
+
 
 
 

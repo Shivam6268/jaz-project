@@ -37,6 +37,7 @@ const API_ROUTES = {
   journal: "/journal",
   tag: "/tag",
   "tax-profile": "/taxProfile",
+  "nano-classifiers": "/nano-classifiers",
 };
 
 export default function App() {

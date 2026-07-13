@@ -6,6 +6,7 @@ import path from "path";
 import getAccount from "./getController/getChartOfAccount.js"
 import getContact from "./getController/getSupplire.js"
 import getBankAccounts from "./getController/getBankAccounts.js"
+import getNanoClassifers from "./getController/getNanoClassification.js"
 
 
 
@@ -305,6 +306,345 @@ const normalize = (str) =>
         .toLowerCase();
 
 
+// const createCashOut = async (req, res) => {
+//     try {
+//         // const filePath = path.join(
+//         //     process.cwd(),
+//         //     "files",
+//         //     "smtestingfile.xlsx"
+//         // );
+
+//         const { apiKey } = req.body
+
+//         console.log("apikey", apiKey)
+
+//         // const workbook = XLSX.readFile(filePath);
+//         const workbook = XLSX.read(req.file.buffer, {
+//             type: "buffer",
+//         });
+
+//         const worksheet =
+//             workbook.Sheets[
+//             workbook.SheetNames[0]
+//             ];
+
+//         const excelData =
+//             XLSX.utils.sheet_to_json(
+//                 worksheet
+//             );
+
+//         const accounts =
+//             await getAccount(apiKey);
+
+//         console.log("accounts", accounts.length)
+
+//         const contacts =
+//             await getContact(apiKey);
+
+//         const bankAccounts =
+//             await getBankAccounts(apiKey); 
+
+//         // console.log("bank account", bankAccounts)
+
+//         const normalize = (value) =>
+//             String(value || "")
+//                 .trim()
+//                 .toLowerCase()
+//                 .replace(/\s+/g, "");
+
+//         const groupedData = {};
+
+//         for (const row of excelData) {
+//             console.log("row", row)
+//             const reference = String(
+//                 row["reference*"] || ""
+//             );
+
+//             const bankAccountName =
+//                 row["bank name"];
+
+//             const contactName =
+//                 row["contact name"];
+
+//             const accountName =
+//                 row["account name"];
+
+//             const bankAccountId =
+//                 bankAccounts.find(
+//                     (x) =>
+//                         normalize(
+//                             x.name ||
+//                             x.accountName ||
+//                             x.displayName
+//                         ) ===
+//                         normalize(
+//                             bankAccountName
+//                         )
+//                 )?.resourceId;
+
+//             const contactId =
+//                 contacts.find(
+//                     (x) =>
+//                         normalize(
+//                             x.name ||
+//                             x.accountName ||
+//                             x.displayName
+//                         ) ===
+//                         normalize(
+//                             contactName
+//                         )
+//                 )?.resourceId;
+
+//             const accountId =
+//                 accounts.find(
+//                     (x) =>
+//                         normalize(
+//                             x.name ||
+//                             x.accountName ||
+//                             x.displayName
+//                         ) ===
+//                         normalize(
+//                             accountName
+//                         )
+//                 )?.resourceId;
+
+//             if (!bankAccountId) {
+//                 console.log(`Bank Account not found : ${bankAccountName}`)
+//             }
+
+//             if (!contactId) {
+//                 console.log(`Contact not found : ${contactName}`)
+//             }
+
+//             if (!accountId) {
+//                 console.log(`Account not found : ${accountName}`)
+//             }
+
+//             if (!groupedData[reference]) {
+//                 groupedData[
+//                     reference
+//                 ] = {
+//                     reference,
+
+//                     valueDate:
+//                         excelDateToJSDate(
+//                             row["valueDate*"]
+//                         ),
+
+//                     accountResourceId:
+//                         bankAccountId,
+
+//                     contactResourceId:
+//                         contactId,
+
+//                     saveAsDraft:
+//                         String(
+//                             row[
+//                             "saveAsDraft*"
+//                             ] || ""
+//                         )
+//                             .trim()
+//                             .toUpperCase() ===
+//                         "TRUE",
+
+//                     taxVatApplicable:
+//                         String(
+//                             row[
+//                             "taxVatApplicable"
+//                             ] || ""
+//                         )
+//                             .trim()
+//                             .toUpperCase() ===
+//                         "TRUE",
+
+//                     ...(row[
+//                         "Currency"
+//                     ] && {
+//                         currency: {
+//                             sourceCurrency:
+//                                 row[
+//                                     "Currency"
+//                                 ]
+//                                     .toString()
+//                                     .trim(),
+
+//                             ...(row[
+//                                 "Exchangerate"
+//                             ] && {
+//                                 exchangeRate:
+//                                     Number(
+//                                         row[
+//                                         "Exchangerate"
+//                                         ]
+//                                     ),
+//                             }),
+//                         },
+//                     }),
+
+//                     lines: [],
+//                 };
+//             }
+
+//             groupedData[
+//                 reference
+//             ].lines.push({
+//                 accountResourceId:
+//                     accountId,
+
+//                 amount:
+//                     Number(
+//                         row["amount"]
+//                     ) || 0,
+
+//                 description:
+//                     row[
+//                     "description"
+//                     ] || "",
+
+//                 taxProfileResourceId:
+//                     row[
+//                         "taxProfileResourceId"
+//                     ]
+//                         ?.toString()
+//                         .trim() ||
+//                     undefined,
+//             });
+//         }
+
+//         const results = [];
+
+//         for (const payload of Object.values(
+//             groupedData
+//         )) {
+//             console.log("payload", payload)
+//             try {
+//                 const response =
+//                     await axios.post(
+//                         "https://api.getjaz.com/api/v1/cash-out-entries",
+//                         payload,
+//                         {
+//                             headers: {
+//                                 "x-jk-api-key":
+//                                     apiKey,
+//                                 "Content-Type":
+//                                     "application/json",
+//                             },
+//                         }
+//                     );
+
+//                 results.push({
+//                     reference:
+//                         payload.reference,
+//                     status: "success",
+//                     data: response.data,
+//                 });
+//             } catch (error) {
+//                 results.push({
+//                     reference:
+//                         payload.reference,
+//                     status: "failed",
+//                     error:
+//                         error.response
+//                             ?.data ||
+//                         error.message,
+//                 });
+//             }
+//         }
+
+//         return res.status(200).json({
+//             totalRows:
+//                 excelData.length,
+//             totalRecords:
+//                 Object.keys(
+//                     groupedData
+//                 ).length,
+//             successCount: results.filter(
+//                 (r) => r.status === "success"
+//             ).length,
+//             failedCount: results.filter(
+//                 (r) => r.status === "failed"
+//             ).length,
+
+//             results,
+//         });
+//     } catch (error) {
+//         return res.status(500).json({
+//             success: false,
+//             message:
+//                 error.message,
+//         });
+//     }
+// };
+
+
+const getExcelValue = (row, header) => {
+    const key = Object.keys(row).find(
+        (k) =>
+            k.trim().toLowerCase() ===
+            header.trim().toLowerCase()
+    );
+
+    return key ? row[key] : undefined;
+};
+
+const buildClassifierConfig = (nanoClassifiers, row) => {
+    const classifierConfig = [];
+
+    nanoClassifiers.forEach((classifier) => {
+
+        // Excel header dynamically match karega
+        const excelValue = getExcelValue(row, classifier.type);
+
+        if (
+            excelValue === undefined ||
+            excelValue === null ||
+            excelValue.toString().trim() === ""
+        ) {
+            return;
+        }
+
+        // Multiple values support (job1,job2)
+        const values = excelValue
+            .toString()
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+
+        const selectedClasses = [];
+
+        values.forEach((value) => {
+            const selectedClass = classifier.classes.find(
+                (cls) =>
+                    cls.className?.trim().toLowerCase() ===
+                    value.toLowerCase()
+            );
+
+            if (selectedClass) {
+                selectedClasses.push({
+                    className: selectedClass.className,
+                    resourceId: selectedClass.resourceId,
+                });
+            } else {
+                console.log(
+                    `${classifier.type} Classifier not found : ${value}`
+                );
+            }
+        });
+
+        if (!selectedClasses.length) return;
+
+        classifierConfig.push({
+            type: "invoice",
+            printable: classifier.printable ?? false,
+            resourceId: classifier.resourceId,
+            selectedClasses,
+        });
+    });
+
+    return classifierConfig;
+};
+
+
 const createCashOut = async (req, res) => {
     try {
         // const filePath = path.join(
@@ -341,7 +681,9 @@ const createCashOut = async (req, res) => {
             await getContact(apiKey);
 
         const bankAccounts =
-            await getBankAccounts(apiKey); 
+            await getBankAccounts(apiKey);
+
+        const nanoClassifers = await getNanoClassifers(apiKey)
 
         // console.log("bank account", bankAccounts)
 
@@ -406,6 +748,11 @@ const createCashOut = async (req, res) => {
                             accountName
                         )
                 )?.resourceId;
+
+            const classifierConfig = buildClassifierConfig(
+                nanoClassifers,
+                row,
+            );
 
             if (!bankAccountId) {
                 console.log(`Bank Account not found : ${bankAccountName}`)
@@ -484,9 +831,32 @@ const createCashOut = async (req, res) => {
                 };
             }
 
-            groupedData[
-                reference
-            ].lines.push({
+            // groupedData[
+            //     reference
+            // ].lines.push({
+            //     accountResourceId:
+            //         accountId,
+
+            //     amount:
+            //         Number(
+            //             row["amount"]
+            //         ) || 0,
+
+            //     description:
+            //         row[
+            //         "description"
+            //         ] || "",
+
+            //     taxProfileResourceId:
+            //         row[
+            //             "taxProfileResourceId"
+            //         ]
+            //             ?.toString()
+            //             .trim() ||
+            //         undefined,
+            // }); 
+
+            const line = {
                 accountResourceId:
                     accountId,
 
@@ -507,7 +877,15 @@ const createCashOut = async (req, res) => {
                         ?.toString()
                         .trim() ||
                     undefined,
-            });
+            };
+
+            if (classifierConfig.length) {
+                line.classifierConfig = classifierConfig;
+            }
+
+            groupedData[
+                reference
+            ].lines.push(line);
         }
 
         const results = [];
@@ -515,7 +893,7 @@ const createCashOut = async (req, res) => {
         for (const payload of Object.values(
             groupedData
         )) {
-            console.log("payload", payload)
+            console.log("payload", JSON.stringify(payload, null, 2));
             try {
                 const response =
                     await axios.post(
@@ -574,8 +952,6 @@ const createCashOut = async (req, res) => {
         });
     }
 };
-
-
 
 
 
