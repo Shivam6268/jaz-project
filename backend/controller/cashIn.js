@@ -7,6 +7,7 @@ import getAccount from "./getController/getChartOfAccount.js"
 import getCustomer from "./getController/getCustomer.js"
 import getBankAccounts from "./getController/getBankAccounts.js";
 import getNanoClassifiers from "./getController/getNanoClassification.js";
+import getTaxProfile from "./getController/getTax.js"
 
 
 
@@ -657,11 +658,22 @@ const createCashIn = async (req, res) => {
 
         const nanoClassifers = await getNanoClassifiers(apiKey)
 
+        const taxProfile = await getTaxProfile(apiKey)
+
+
 
         // Create lookup maps
         const accountMap = {};
         const contactMap = {};
         const bankMap = {};
+
+        const taxProfileMap = {};
+
+        taxProfile.forEach(tp => {
+            taxProfileMap[
+                tp.name?.trim().toLowerCase()
+            ] = tp.resourceId;
+        });
 
         coaList.forEach(acc => {
             accountMap[
@@ -698,6 +710,7 @@ const createCashIn = async (req, res) => {
                 ] || null
             );
         };
+
 
         const groupedData = {};
 
@@ -736,6 +749,17 @@ const createCashIn = async (req, res) => {
                 nanoClassifers,
                 row,
             );
+
+            const taxProfileId = findId(
+                taxProfileMap,
+                normalize(row["taxProfile"])
+            );
+
+
+
+            if (!taxProfileId && row["taxProfile"]) {
+                console.log(`taxProfile Not Found: ${row["taxProfile"]}`);
+            }
 
             if (!groupedData[reference]) {
 
@@ -818,6 +842,20 @@ const createCashIn = async (req, res) => {
                 console.log(`Account Name Not Found: ${row["account name"]}`)
             }
 
+            // const line = {
+            //     accountResourceId: accountId,
+
+            //     amount: Number(row["amount"]) || 0,
+
+            //     description: row["description"] || "",
+
+            //     taxProfileResourceId:
+            //         row["taxProfileResourceId"]
+            //             ?.toString()
+            //             .trim() || undefined,
+            // };
+
+
             const line = {
                 accountResourceId: accountId,
 
@@ -825,10 +863,9 @@ const createCashIn = async (req, res) => {
 
                 description: row["description"] || "",
 
-                taxProfileResourceId:
-                    row["taxProfileResourceId"]
-                        ?.toString()
-                        .trim() || undefined,
+                ...(taxProfileId && {
+                    taxProfileResourceId: taxProfileId,
+                }),
             };
 
             if (classifierConfig.length > 0) {
@@ -838,9 +875,6 @@ const createCashIn = async (req, res) => {
             groupedData[reference].lines.push(line);
 
         }
-
-
-
 
 
         for (const payload of Object.values(
@@ -864,7 +898,7 @@ const createCashIn = async (req, res) => {
                         {
                             headers: {
                                 "x-jk-api-key":
-                                   apiKey,
+                                    apiKey,
                                 "Content-Type":
                                     "application/json",
                             },

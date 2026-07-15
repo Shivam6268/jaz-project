@@ -7,6 +7,7 @@ import getAccount from "./getController/getChartOfAccount.js"
 import getContact from "./getController/getSupplire.js"
 import getBankAccounts from "./getController/getBankAccounts.js"
 import getNanoClassifers from "./getController/getNanoClassification.js"
+import getTaxProfiles from "./getController/getTax.js";
 
 
 
@@ -675,7 +676,7 @@ const createCashOut = async (req, res) => {
         const accounts =
             await getAccount(apiKey);
 
-        console.log("accounts", accounts.length)
+        // console.log("accounts", accounts.length)
 
         const contacts =
             await getContact(apiKey);
@@ -685,13 +686,24 @@ const createCashOut = async (req, res) => {
 
         const nanoClassifers = await getNanoClassifers(apiKey)
 
-        // console.log("bank account", bankAccounts)
+        const taxProfile = await getTaxProfiles(apiKey)
+
+        // console.log("bank account", bankAccounts) 
+
 
         const normalize = (value) =>
             String(value || "")
                 .trim()
                 .toLowerCase()
                 .replace(/\s+/g, "");
+
+        const taxProfileMap = {};
+
+        taxProfile.forEach(tp => {
+            taxProfileMap[
+                normalize(tp.name)
+            ] = tp.resourceId;
+        });
 
         const groupedData = {};
 
@@ -748,6 +760,14 @@ const createCashOut = async (req, res) => {
                             accountName
                         )
                 )?.resourceId;
+
+            const taxProfileId = taxProfileMap[
+                normalize(row["tax profile"])
+            ];
+
+            if (!taxProfileId && row["tax profile"]) {
+                console.log(`Tax Profile not found: ${row["tax profile"]}`);
+            }
 
             const classifierConfig = buildClassifierConfig(
                 nanoClassifers,
@@ -870,13 +890,7 @@ const createCashOut = async (req, res) => {
                     "description"
                     ] || "",
 
-                taxProfileResourceId:
-                    row[
-                        "taxProfileResourceId"
-                    ]
-                        ?.toString()
-                        .trim() ||
-                    undefined,
+                taxProfileResourceId: taxProfileId,
             };
 
             if (classifierConfig.length) {
