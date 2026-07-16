@@ -464,7 +464,66 @@ const excelDateToJSDate = (excelDate) => {
 //     }
 // };
 
+const getBillPayment = async (req, res) => {
+    try {
+        const apiKey = "jk-fc5cc63b165ef6079eed0b1fcc84f1eaf90f53421fc30162";
 
+        if (!apiKey) {
+            return res.status(400).json({
+                success: false,
+                message: "API Key is required",
+            });
+        }
+
+        
+        const bills = await getBills(apiKey)
+
+        console.log("bills", bills)
+
+        let allBillPayments = [];
+
+        // Step 2: Get Payments of each Bill
+        for (const bill of bills) {
+            try {
+                const paymentResponse = await axios.get(
+                    `https://api.getjaz.com/api/v1/bills/${bill.resourceId}/payments`,
+                    {
+                        headers: {
+                            "x-jk-api-key": apiKey,
+                            Accept: "application/json",
+                        },
+                    }
+                );
+
+                allBillPayments.push({
+                    billReference: bill.reference,
+                    billName: bill.name,
+                });
+            } catch (err) {
+                console.log(
+                    `Error fetching payments for bill ${bill.resourceId}:`,
+                    err.response?.data || err.message
+                );
+            }
+        }
+
+
+        return res.status(200).json({
+            success: true,
+            totalBills: bills.length,
+            totalBillPayments: allBillPayments.length,
+            data: allBillPayments,
+        });
+    } catch (error) {
+        console.log(error.response?.data || error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch Bill Payments",
+            error: error.response?.data || error.message,
+        });
+    }
+}
 
 const createBillPayment = async (req, res) => {
     try {
@@ -832,6 +891,6 @@ const createBillPayment = async (req, res) => {
     }
 };
 
-const billPayment = { createBillPayment }
+const billPayment = { createBillPayment, getBillPayment }
 
 export default billPayment
