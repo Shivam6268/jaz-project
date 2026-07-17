@@ -206,57 +206,111 @@ const excelDateToJSDate = (excelDate) => {
 
 
 
+// const getBillsId = async (req, res) => {
+//     try {
+//         const response = await axios.get(
+//             "https://api.getjaz.com/api/v1/bills",
+//             {
+//                 params: {
+//                     limit: 1000,
+//                     view: "full",
+//                 },
+//                 headers: {
+//                     accept: "application/json",
+//                     "x-jk-api-key": "",
+//                 },
+//             }
+//         );
+
+//         // return res.status(200).json({
+//         //     success: true,
+//         //     count: response.data?.data?.length || 0,
+//         //     data: response.data,
+//         // });
+
+//         const bills = response.data.data;
+
+//         const billData = bills.map((bill) => ({
+//             billName: bill.contact?.name,
+//             resourceId: bill.resourceId,
+//             reference: bill.reference
+//         }));
+
+//         return res.status(200).json({
+//             success: true,
+//             count: response.data?.data?.length || 0,
+//             data: billData,
+//         });
+//     } catch (error) {
+//         console.error(
+//             "Get Bills Error:",
+//             error.response?.data || error.message
+//         );
+
+//         return res.status(
+//             error.response?.status || 500
+//         ).json({
+//             success: false,
+//             error:
+//                 error.response?.data ||
+//                 error.message,
+//         });
+//     }
+// }
+
+
 const getBillsId = async (req, res) => {
-    try {
+    let allBills = [];
+    let offset = 0;
+    const limit = 1000;
+
+
+    while (true) {
         const response = await axios.get(
             "https://api.getjaz.com/api/v1/bills",
             {
                 params: {
-                    limit: 1000,
-                    view: "full",
+                    limit,
+                    offset,
                 },
                 headers: {
-                    accept: "application/json",
-                    "x-jk-api-key": process.env.JAZ_API_KEY,
+                    "x-jk-api-key": "",
+                    Accept: "application/json",
                 },
             }
         );
 
-        // return res.status(200).json({
-        //     success: true,
-        //     count: response.data?.data?.length || 0,
-        //     data: response.data,
-        // });
+        const records = response.data?.data || [];
 
-        const bills = response.data.data;
+        console.log("records.length", records.length)
 
-        const billData = bills.map((bill) => ({
-            billName: bill.contact?.name,
-            resourceId: bill.resourceId,
-            reference: bill.reference
-        }));
+        allBills.push(...records);
 
-        return res.status(200).json({
-            success: true,
-            count: response.data?.data?.length || 0,
-            data: billData,
-        });
-    } catch (error) {
-        console.error(
-            "Get Bills Error:",
-            error.response?.data || error.message
+        console.log(
+            `Fetched ${records.length} records at offset ${offset}`
         );
 
-        return res.status(
-            error.response?.status || 500
-        ).json({
-            success: false,
-            error:
-                error.response?.data ||
-                error.message,
-        });
+
+        if (records.length < limit) {
+            break;
+        }
+
+        offset += 1;
     }
-}
+
+    // console.log("Bills", allBills)
+    console.log("Bills", JSON.stringify(allBills[0], null, 2));
+
+    const result = allBills.map((item) => ({
+        name: item?.reference,
+        resourceId: item?.resourceId,
+    }));
+
+    return res.status(200).json({
+        data: result,
+        count: result.length
+    })
+};
 
 
 
@@ -637,9 +691,12 @@ const createBill = async (req, res) => {
 
 
 
-        console.log("taxes", taxes)
+        // console.log("taxes", taxes)
 
-        const groupedBills = {};
+        const groupedBills = {}; 
+        const results = [];
+
+        console.log("excel data row", excelData.length)
 
         for (const row of excelData) {
             console.log("row", row)
@@ -648,7 +705,6 @@ const createBill = async (req, res) => {
                     ?.toString()
                     .trim();
 
-            if (!reference) continue;
 
             const coaAccount =
                 coa.find(
@@ -700,14 +756,37 @@ const createBill = async (req, res) => {
                 console.log(
                     `COA not found: ${row["account name"]}`
                 );
-                continue;
+              
             }
 
             if (!supplier) {
                 console.log(
                     `Supplier not found: ${row["contact name"]}`
                 );
-                continue;
+               
+            } 
+
+            if(!coaAccount){
+                results.push({
+                      status:
+                        "failed",
+                    reference:
+                        row["reference"],
+                    error: `COA not found: ${row["account name"]}`               
+                })
+                continue
+            } 
+
+             if(!supplier){
+                results.push({
+                      status:
+                        "failed",
+                    reference:
+                        row["reference"],
+                    error: `Supplier not found: ${row["contact name"]}`
+                            
+                })
+                continue
             }
 
 
@@ -716,7 +795,7 @@ const createBill = async (req, res) => {
                     reference
                 ] = {
                     contactResourceId:
-                        supplier.resourceId,
+                        supplier?.resourceId,
 
                     reference,
 
@@ -774,11 +853,11 @@ const createBill = async (req, res) => {
                 ),
 
                 accountResourceId:
-                    coaAccount.resourceId,
+                    coaAccount?.resourceId,
 
                 ...(tax && {
                     taxProfileResourceId:
-                        tax.resourceId,
+                        tax?.resourceId,
                 }),
             };
 
@@ -791,7 +870,7 @@ const createBill = async (req, res) => {
             ].lineItems.push(lineItem);
         }
 
-        const results = [];
+        // const results = [];
 
         for (const payload of Object.values(
             groupedBills
@@ -847,6 +926,8 @@ const createBill = async (req, res) => {
                 });
             }
         }
+
+        console.log("result length", results.length)
 
         return res.status(200).json({
             success: true,
